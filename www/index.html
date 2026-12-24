@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mau-Mau</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8f0f2;--fg:#102a33;--mesa:#11606e;--ac:#ffc233;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1d23;--fg:#e8f0f2;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c1d23;--fg:#e8f0f2;color-scheme:dark}
+body{margin:0;padding:12px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;max-width:560px;margin:auto}
+h1{font:28px Bungee,Impact,sans-serif;margin:4px 0 12px}
+button,input{font:inherit;padding:10px 14px;border-radius:8px;border:2px solid var(--mesa);background:transparent;color:inherit;margin:3px}
+button{font-weight:600}button.p{background:var(--ac);border-color:var(--ac);color:#102a33}button:disabled{opacity:.35}
+.mesa{background:var(--mesa);color:#fff;border-radius:16px;padding:14px;text-align:center}
+.c{display:inline-block;width:52px;height:74px;padding:0;background:#fff;color:#17191c;border:2px solid #ccd;font-size:19px;vertical-align:top;line-height:1.3}
+div.c{line-height:1.3;border-radius:8px;padding-top:12px;height:62px}
+.r{color:#c4182b}
+li{margin:4px 0}.qtd{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.qtd span{border:2px solid var(--mesa);border-radius:8px;padding:5px 9px}.qtd .atual{background:var(--ac);border-color:var(--ac);color:#102a33}.vez{font-weight:700}small{opacity:.8}
+</style></head><body>
+<h1>Mau-Mau</h1><div id="app">Carregando…</div>
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
+<script>
+const $=document.getElementById('app'),S={P:'♣',C:'♥',E:'♠',O:'♦'},NOME={P:'paus',C:'copas',E:'espadas',O:'ouros'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,me,nome='',sala='',G=null,gente={},pick=null,aviso='',busy=false,unsub=[];
+try{me=localStorage.mmId;nome=localStorage.mmNome||''}catch(e){}
+me=me||Math.random().toString(36).slice(2,10);
+try{localStorage.mmId=me}catch(e){}
+const eu=me,ehBot=id=>id.startsWith('bot-');
+let timer=null,punindo=false;
+const donoDe=g=>g.dono||g.ordem.find(i=>!ehBot(i));
+const forte=id=>{const n={P:0,C:0,E:0,O:0};G.mao[id].forEach(c=>{if(R(c)!='J'&&R(c)!='X')n[N(c)]++});return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]};
+function vezDoBot(){if(!sala||!G||!G.ordem.includes(eu)||G.fase=='fim')return'';
+ if(G.ordem.find(i=>!ehBot(i))!=eu)return'';
+ const id=G.ordem[G.fase=='naipe'?G.dealer:G.vez];return ehBot(id)?id:''}
+function agenda(){if(timer||busy||!vezDoBot())return;timer=setTimeout(()=>{timer=null;const id=vezDoBot();if(!id||busy)return;me=id;bot(id);me=eu},3000)}
+function bot(id){const m=G.mao[id];
+ if(G.fase=='naipe')return A.naipe(forte(id));
+ const peso=c=>R(c)=='J'||R(c)=='X'?0:(VAL[R(c)]||+R(c));
+ const ops=m.map((c,i)=>i).filter(i=>serve(G,m[i])&&(G.puxada==null||G.puxada==i)).sort((a,b)=>peso(m[b])-peso(m[a]));
+ if(!ops.length)return G.puxada!=null?A.passar():A.comprar();
+ const i=ops[0],r=R(m[i]);joga(i,(r=='J'||r=='X')&&m.length>1?forte(id):'')}
+const R=c=>c.split('.')[0],N=c=>c.split('.')[1];
+const face=c=>R(c)=='X'?'★<br>🃏':R(c)+'<br>'+S[N(c)];
+const red=c=>'CO'.includes(N(c))&&N(c)?' r':'';
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function baralho(){const d=[];for(let k=0;k<2;k++){for(const s in S)for(const r of 'A 2 3 4 5 6 7 8 9 10 J Q K'.split(' '))d.push(r+'.'+s);d.push('X.','X.')}return shuf(d)}
+const nm=(g,i)=>g.nomes[g.ordem[i]];
+const seat=(g,i)=>(i%g.ordem.length+g.ordem.length)%g.ordem.length;
+function compra(g,id,n){for(;n>0;n--){if(!g.deck.length)g.deck=shuf(g.pilha.splice(0,g.pilha.length-1));if(!g.deck.length)break;g.mao[id].push(g.deck.pop())}if(g.mao[id].length>2)g.mm[id]=false}
+function serve(g,c){const r=R(c),top=g.pilha[g.pilha.length-1];
+ if(g.pend)return r==g.tipo;
+ return r=='X'||r=='J'||N(c)==g.naipe||r==R(top)}
+/* efeito da carta já colocada na pilha por quem está em g.vez */
+function efeito(g,c,naipe,bateu){const r=R(c),i=g.vez,ant=g.pilha[g.pilha.length-2];let passo=1,msg='';
+ g.naipe=(r=='J'||r=='X')?naipe:N(c);
+ if(r=='Q')g.dir*=-1;
+ if(r=='A')passo=2;
+ if(r=='3'){const p=g.ordem[seat(g,i-g.dir)];compra(g,p,2);msg=g.nomes[p]+' comprou 2.'}
+ if(r=='7'||r=='X'){g.pend+=r=='7'?2:6;g.tipo=r}
+ const prox=seat(g,i+g.dir*passo),pid=g.ordem[prox];
+ if(c==ant&&g.seguida!==false&&!['A','3','7','J','Q','X'].includes(r)){compra(g,pid,5);msg=g.nomes[pid]+' comprou 5 (carta repetida).'}
+ if(bateu&&g.pend){compra(g,pid,g.pend);msg=g.nomes[pid]+' comprou '+g.pend+'.';g.pend=0}
+ g.vez=prox;g.puxada=null;g.seguida=true;return msg}
+function nova(ordem,nomes,pontos,dealer){const g={ordem,nomes,pontos,dealer,deck:baralho(),mao:{},mm:{},pilha:[],vez:dealer,dir:1,pend:0,tipo:'',naipe:'',puxada:null,esqueceu:'',fase:'jogo',log:'',fim:null};
+ ordem.forEach(id=>{g.mao[id]=g.deck.splice(0,7)});
+ const c=g.deck.pop();g.pilha=[c];
+ if(R(c)=='J'||R(c)=='X'){g.fase='naipe';g.log=nomes[ordem[dealer]]+' (dealer) escolhe o naipe.'}else g.log=efeito(g,c,'')||'Partida começou.';
+ return g}
+const VAL={A:15,3:10,7:10,10:10,J:10,Q:10,K:1,X:20};
+function conta(g,venc,comJ){const res={},boom=[];
+ for(const id of g.ordem){if(id==venc)continue;const m=g.mao[id];
+  const soma=m.reduce((t,c)=>t+(VAL[R(c)]||+R(c)),0),mult=2**(m.filter(c=>R(c)=='J').length+(comJ?1:0));
+  res[id]=soma*mult;g.pontos[id]-=soma*mult;if(g.pontos[id]<0)boom.push(id)}
+ const vivos=g.ordem.filter(i=>!boom.includes(i)),min=Math.min(...vivos.map(i=>g.pontos[i]));
+ const campeao=boom.length==g.ordem.length-1?venc:'';
+ if(!campeao)boom.forEach(i=>g.pontos[i]=min);
+ g.fim={venc,res,boom,campeao};g.fase='fim'}
+async function salva(g){me=eu;busy=true;G=g;draw();try{await db.doc('salas/'+sala).set(g);aviso=''}catch(e){aviso='Não foi possível salvar. Verifique a internet.'}busy=false;draw()}
+const copia=()=>JSON.parse(JSON.stringify(G));
+function joga(idx,naipe){const g=copia(),m=g.mao[me],c=m.splice(idx,1)[0],r=R(c);
+ g.pilha.push(c);
+ const bateu=!m.length;
+ const extra=efeito(g,c,naipe,bateu);
+ g.log=g.nomes[me]+' jogou '+(r=='X'?'coringão':r+S[N(c)])+'. '+extra+(naipe?' Naipe: '+NOME[naipe]+'.':'')+(ehBot(me)&&m.length==1&&Math.random()<.8?' '+g.nomes[me]+': “Mau-Mau!”':'');
+ if(bateu)conta(g,me,r=='J');
+ pick=null;salva(g)}
+const A={
+ entrar:async()=>{nome=document.getElementById('nome').value.trim().slice(0,16);sala=document.getElementById('sala').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!nome||!sala){aviso='Digite seu nome e o código da sala.';return draw()}
+  try{localStorage.mmNome=nome}catch(e){}
+  try{await db.doc('salas/'+sala+'/gente/'+me).set({nome})}catch(e){sala='';aviso='Você não tem permissão para entrar. Verifique a internet e as regras do Firestore.';return draw()}
+  const erro=()=>{aviso='Conexão perdida. Recarregue a página.';draw()};
+  unsub=[db.doc('salas/'+sala).onSnapshot(s=>{G=s.exists?JSON.parse(JSON.stringify(s.data())):null;pick=null;draw()},erro),
+   db.collection('salas/'+sala+'/gente').onSnapshot(q=>{gente={};q.docs.forEach(d=>gente[d.id]=d.data().nome);draw()},erro)];draw()},
+ addbot:async()=>{let n=1;while(gente['bot-'+n])n++;try{await db.doc('salas/'+sala+'/gente/bot-'+n).set({nome:'Bot '+n})}catch(e){aviso='Não foi possível adicionar o bot.';draw()}},
+ tirabot:async()=>{const id=Object.keys(gente).filter(ehBot).pop();if(id)try{await db.doc('salas/'+sala+'/gente/'+id).delete()}catch(e){aviso='Não foi possível remover o bot.';draw()}},
+ sair:()=>{clearTimeout(timer);timer=null;unsub.forEach(f=>f());sala='';G=null;gente={};draw()},
+ iniciar:()=>{const ids=Object.keys(gente).sort().slice(0,8);const nomes={},pts={};ids.forEach(i=>{nomes[i]=gente[i];pts[i]=500});const g=nova(ids,nomes,pts,0);g.dono=G?donoDe(G):eu;salva(g)},
+ proxima:()=>{const g=nova(G.ordem,G.nomes,G.pontos,(G.dealer+1)%G.ordem.length);g.dono=donoDe(G);salva(g)},
+ carta:i=>{i=+i;const c=G.mao[me][i],r=R(c);if(busy||G.fase!='jogo')return;if(G.ordem[G.vez]!=me){aviso='Ainda não é a sua vez.';return draw()}if(!serve(G,c)||(G.puxada!=null&&G.puxada!=i)){aviso='Essa carta não pode ser jogada agora.';return draw()}if((r=='J'||r=='X')&&G.mao[me].length>1){pick=i;draw()}else joga(i,'')},
+ naipe:s=>{if(G.fase=='naipe'){const g=copia();g.fase='jogo';g.log=efeito(g,g.pilha[0],s)+' Naipe: '+NOME[s]+'.';salva(g)}else joga(pick,s)},
+ cancela:()=>{pick=null;draw()},
+ comprar:()=>{const g=copia();
+  if(g.pend){compra(g,me,g.pend);g.log=g.nomes[me]+' comprou '+g.pend+' e perdeu a vez.';g.pend=0;g.vez=seat(g,g.vez+g.dir)}
+  else{const n=g.mao[me].length;compra(g,me,1);g.puxada=g.mao[me].length>n?n:-1;g.log=g.nomes[me]+' comprou uma carta.';
+   if(g.puxada<0||!serve(g,g.mao[me][n])){g.puxada=null;g.vez=seat(g,g.vez+g.dir);g.seguida=false;g.log+=' Passou a vez.'}}
+  salva(g)},
+ passar:()=>{const g=copia();g.seguida=false;g.puxada=null;g.vez=seat(g,g.vez+g.dir);g.log=g.nomes[me]+' passou.';salva(g)},
+ punir:()=>{punindo=!punindo;draw()},
+ dar5:p=>{if(donoDe(G)!=eu||busy)return;const g=copia();compra(g,p,5);punindo=false;g.log=g.nomes[p]+' recebeu 5 cartas de punição.';salva(g)}
+};
+const bt=(a,t,extra='',v='')=>`<button data-a="${a}" data-v="${v}" ${extra}>${t}</button>`;
+function draw(){
+ if(!db)return;
+ let h=aviso?`<p><b>${esc(aviso)}</b></p>`:'';
+ if(!sala){h+=`<p>Combinem um código de sala e entrem todos com ele.</p><input id="nome" placeholder="Seu nome" value="${esc(nome)}"><input id="sala" placeholder="Código da sala"><br>${bt('entrar','Entrar na sala','class="p"')}`}
+ else if(!G){const l=Object.values(gente);h+=`<p>Sala <b>${sala}</b></p><ul>${l.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p>${l.length<3?'Esperando pelo menos 3 jogadores.':'Quando todos estiverem aqui, comecem.'}</p>${bt('iniciar','Começar partida','class="p"'+(l.length<3||l.length>8||busy?' disabled':''))}<br>${bt('addbot','Adicionar bot',l.length<8?'':'disabled')}${bt('tirabot','Remover bot')}${bt('sair','Sair')}`}
+ else if(!G.ordem.includes(me)){h+='<p>Esta sala já está jogando. Use outro código.</p>'+bt('sair','Voltar')}
+ else{const placar=`<ul>${G.ordem.map((id,i)=>`<li class="${i==G.vez&&G.fase=='jogo'?'vez':''}">${esc(G.nomes[id])}: ${G.pontos[id]} pts, ${G.mao[id].length} cartas${G.fim&&G.fim.res[id]!=null?` (−${G.fim.res[id]})`:''}${G.fim&&G.fim.boom.includes(id)?' 💥 boom':''}</li>`).join('')}</ul>`;
+  if(G.fase=='fim'){const f=G.fim;h+=`<div class="mesa"><h2>${esc(G.nomes[f.venc])} bateu!</h2>${f.campeao?'<h2>🏆 Estourou todos e venceu o jogo!</h2>':''}</div>${placar}${f.campeao?bt('iniciar','Novo jogo','class="p"'):bt('proxima','Próxima partida','class="p"')}${bt('sair','Sair')}`}
+  else{const top=G.pilha[G.pilha.length-1],m=G.mao[me],minha=G.ordem[G.vez]==me&&G.fase=='jogo'&&!busy;
+   h+=`<div class="qtd">${G.ordem.map((id,i)=>`<span class="${i==G.vez&&G.fase=='jogo'?'atual':''}">${id==me?'Você':esc(G.nomes[id])} <b>🂠 ${G.mao[id].length}</b></span>`).join('')}</div><div class="mesa"><div class="c${red(top)}">${face(top)}</div><p>Naipe da vez: <b>${G.naipe?S[G.naipe]+' '+NOME[G.naipe]:'a escolher'}</b>${G.pend?`<br>Compra acumulada: <b>${G.pend}</b>`:''}<br><small>${esc(G.log)}</small></p><b>${G.fase=='naipe'?'Aguardando o dealer':G.ordem[G.vez]==me?'Sua vez':'Vez de '+esc(nm(G,G.vez))}</b></div>`;
+   if(pick!=null||(G.fase=='naipe'&&G.ordem[G.dealer]==me))h+=`<p>Escolha o naipe:<br>${Object.keys(S).map(s=>bt('naipe',S[s]+' '+NOME[s],busy?'disabled':'',s)).join('')}${pick!=null?bt('cancela','Cancelar'):''}</p>`;
+   h+=`<p>${m.map((c,i)=>bt('carta',face(c),`class="c${red(c)}"`,i)).join('')}</p>`;
+   h+=(G.puxada!=null&&minha?bt('passar','Passar a vez'):bt('comprar',G.pend?'Comprar '+G.pend:'Comprar carta',minha?'':'disabled'))+(donoDe(G)==eu?bt('punir','Dar 5 cartas para…')+(punindo?'<p>'+G.ordem.filter(i=>i!=eu).map(i=>bt('dar5',esc(G.nomes[i]),busy?'disabled':'',i)).join('')+bt('punir','Cancelar')+'</p>':''):'')+placar}}
+ const n=document.getElementById('nome'),s=document.getElementById('sala'),v=[n&&n.value,s&&s.value];
+ $.innerHTML=h;agenda();
+ if(!sala){if(v[0])document.getElementById('nome').value=v[0];if(v[1])document.getElementById('sala').value=v[1]}}
+$.onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){aviso='';A[b.dataset.a](b.dataset.v)}};
+(async()=>{try{firebase.initializeApp({"apiKey": "AIzaSyBYqBmMSLke8JS60S9vlcbY5KKmolCuRYQ", "authDomain": "mau-mau-3a319.firebaseapp.com", "projectId": "mau-mau-3a319", "storageBucket": "mau-mau-3a319.firebasestorage.app", "messagingSenderId": "244369889402", "appId": "1:244369889402:web:2d0bb2d7e0abe61a1f03c3"});await firebase.auth().signInAnonymously();db=firebase.firestore();draw()}catch(e){$.textContent='Não foi possível conectar. Verifique a internet e abra o app de novo. ('+(e.code||e.message)+')'}})();
+</script></body></html>
