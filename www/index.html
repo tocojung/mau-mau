@@ -125,7 +125,7 @@ function draw(){
    h+=`<div class="qtd">${G.ordem.map((id,i)=>`<span class="${i==G.vez&&G.fase=='jogo'?'atual':''}">${id==me?'Você':esc(G.nomes[id])} <b>🂠 ${G.mao[id].length}</b></span>`).join('')}</div><div class="mesa"><div class="c${red(top)}">${face(top)}</div><p>Naipe da vez: <b>${G.naipe?S[G.naipe]+' '+NOME[G.naipe]:'a escolher'}</b>${G.pend?`<br>Compra acumulada: <b>${G.pend}</b>`:''}<br><small>${esc(G.log)}</small></p><b>${G.fase=='naipe'?'Aguardando o dealer':G.ordem[G.vez]==me?'Sua vez':'Vez de '+esc(nm(G,G.vez))}</b></div>`;
    if(pick!=null||(G.fase=='naipe'&&G.ordem[G.dealer]==me))h+=`<p>Escolha o naipe:<br>${Object.keys(S).map(s=>bt('naipe',S[s]+' '+NOME[s],busy?'disabled':'',s)).join('')}${pick!=null?bt('cancela','Cancelar'):''}</p>`;
    h+=`<p>${m.map((c,i)=>bt('carta',face(c),`class="c${red(c)}"`,i)).join('')}</p>`;
-   h+=(G.puxada!=null&&minha?bt('passar','Passar a vez'):bt('comprar',G.pend?'Comprar '+G.pend:'Comprar carta',minha?'':'disabled'))+(donoDe(G)==eu?bt('punir','Dar 5 cartas para…')+(punindo?'<p>'+G.ordem.filter(i=>i!=eu).map(i=>bt('dar5',esc(G.nomes[i]),busy?'disabled':'',i)).join('')+bt('punir','Cancelar')+'</p>':''):'')+placar}}
+   h+=(G.puxada!=null&&minha?bt('passar','Passar a vez'):bt('comprar',G.pend?'Comprar '+G.pend:'Comprar carta',minha?'':'disabled'))+(donoDe(G)==eu?bt('punir','Dar 5 cartas para…')+(punindo?'<p>'+G.ordem.map(i=>bt('dar5',i==eu?'Eu mesmo':esc(G.nomes[i]),busy?'disabled':'',i)).join('')+bt('punir','Cancelar')+'</p>':''):'')+placar}}
  const n=document.getElementById('nome'),s=document.getElementById('sala'),v=[n&&n.value,s&&s.value];
  $.innerHTML=h;agenda();
  if(!sala){if(v[0])document.getElementById('nome').value=v[0];if(v[1])document.getElementById('sala').value=v[1]}}
