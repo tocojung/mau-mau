@@ -15,7 +15,7 @@ button{font-weight:600}button.p{background:var(--ac);border-color:var(--ac);colo
 .c{display:inline-block;width:52px;height:74px;padding:0;background:#fff;color:#17191c;border:2px solid #ccd;font-size:19px;vertical-align:top;line-height:1.3}
 div.c{line-height:1.3;border-radius:8px;padding-top:12px;height:62px}
 .r{color:#c4182b}
-li{margin:4px 0}.qtd{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.qtd span{border:2px solid var(--mesa);border-radius:8px;padding:5px 9px}.qtd .atual{background:var(--ac);border-color:var(--ac);color:#102a33}.vez{font-weight:700}small{opacity:.8}
+li{margin:4px 0}.roda{background:var(--mesa);border-radius:16px;padding:6px;margin-bottom:8px}.roda svg{display:block;width:100%;max-width:380px;margin:auto}.vez{font-weight:700}small{opacity:.8}
 </style></head><body>
 <h1>Mau-Mau</h1><div id="app">Carregando…</div>
 <script src="firebase-app-compat.js"></script>
@@ -113,6 +113,17 @@ const A={
  dar5:p=>{if(donoDe(G)!=eu||busy)return;const g=copia();compra(g,p,5);punindo=false;g.log=g.nomes[p]+' recebeu 5 cartas de punição.';salva(g)}
 };
 const bt=(a,t,extra='',v='')=>`<button data-a="${a}" data-v="${v}" ${extra}>${t}</button>`;
+/* jogadores nos vértices de um polígono; você fica sempre no alto e as setas seguem g.dir */
+function roda(g){const n=g.ordem.length,eui=g.ordem.indexOf(eu),cy=n==3?195:170,raio=n==4?160:132,ini=n==4?-135:-90,jogo=g.fase=='jogo';
+ const P=g.ordem.map((id,i)=>{const a=(ini+((i-eui+n)%n)*360/n)*Math.PI/180;return[180+raio*Math.cos(a),cy+raio*Math.sin(a)]});
+ let h='';
+ for(let i=0;i<n;i++){const de=seat(g,i),para=seat(g,i+g.dir),A=P[de],B=P[para],L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L,t=Math.min(36/Math.abs(ux||1e-6),21/Math.abs(uy||1e-6))+4;
+  const x1=A[0]+ux*t,y1=A[1]+uy*t,x2=B[0]-ux*t,y2=B[1]-uy*t,atual=jogo&&de==g.vez,cor=atual?'#ffc233':'#fff';
+  h+=`<line x1="${x1}" y1="${y1}" x2="${x2-ux*8}" y2="${y2-uy*8}" stroke="${cor}" stroke-width="${atual?4:2}"/><polygon points="${x2},${y2} ${x2-ux*11-uy*6},${y2-uy*11+ux*6} ${x2-ux*11+uy*6},${y2-uy*11-ux*6}" fill="${cor}"/>`}
+ g.ordem.forEach((id,i)=>{const[x,y]=P[i],nome=id==eu?'Você':g.nomes[id],l=[...nome],curto=l.length>9?l.slice(0,8).join('')+'…':nome;
+  h+=`<g><title>${esc(nome)}</title><rect x="${x-35}" y="${y-20}" width="70" height="40" rx="8" fill="${jogo&&i==g.vez?'#ffc233':'#fff'}"/><text x="${x}" y="${y-3}" font-size="13" font-weight="700" fill="#102a33">${esc(curto)}</text><text x="${x}" y="${y+13}" font-size="12" fill="#102a33">🂠 ${g.mao[id].length}</text></g>`});
+ h+=`<text x="180" y="${cy-2}" font-size="26" fill="#fff">${g.dir>0?'↻':'↺'}</text><text x="180" y="${cy+18}" font-size="12" fill="#fff">${g.dir>0?'horário':'anti-horário'}</text>`;
+ return`<div class="roda"><svg viewBox="0 0 360 340" text-anchor="middle" role="img" aria-label="Jogadores, sentido ${g.dir>0?'horário':'anti-horário'}">${h}</svg></div>`}
 function draw(){
  if(!db)return;
  let h=aviso?`<p><b>${esc(aviso)}</b></p>`:'';
@@ -122,7 +133,7 @@ function draw(){
  else{const placar=`<ul>${G.ordem.map((id,i)=>`<li class="${i==G.vez&&G.fase=='jogo'?'vez':''}">${esc(G.nomes[id])}: ${G.pontos[id]} pts, ${G.mao[id].length} cartas${G.fim&&G.fim.res[id]!=null?` (−${G.fim.res[id]})`:''}${G.fim&&G.fim.boom.includes(id)?' 💥 boom':''}</li>`).join('')}</ul>`;
   if(G.fase=='fim'){const f=G.fim;h+=`<div class="mesa"><h2>${esc(G.nomes[f.venc])} bateu!</h2>${f.campeao?'<h2>🏆 Estourou todos e venceu o jogo!</h2>':''}</div>${placar}${f.campeao?bt('iniciar','Novo jogo','class="p"'):bt('proxima','Próxima partida','class="p"')}${bt('sair','Sair')}`}
   else{const top=G.pilha[G.pilha.length-1],m=G.mao[me],minha=G.ordem[G.vez]==me&&G.fase=='jogo'&&!busy;
-   h+=`<div class="qtd">${G.ordem.map((id,i)=>`<span class="${i==G.vez&&G.fase=='jogo'?'atual':''}">${id==me?'Você':esc(G.nomes[id])} <b>🂠 ${G.mao[id].length}</b></span>`).join('')}</div><div class="mesa"><div class="c${red(top)}">${face(top)}</div><p>Naipe da vez: <b>${G.naipe?S[G.naipe]+' '+NOME[G.naipe]:'a escolher'}</b>${G.pend?`<br>Compra acumulada: <b>${G.pend}</b>`:''}<br><small>${esc(G.log)}</small></p><b>${G.fase=='naipe'?'Aguardando o dealer':G.ordem[G.vez]==me?'Sua vez':'Vez de '+esc(nm(G,G.vez))}</b></div>`;
+   h+=roda(G)+`<div class="mesa"><div class="c${red(top)}">${face(top)}</div><p>Naipe da vez: <b>${G.naipe?S[G.naipe]+' '+NOME[G.naipe]:'a escolher'}</b>${G.pend?`<br>Compra acumulada: <b>${G.pend}</b>`:''}<br><small>${esc(G.log)}</small></p><b>${G.fase=='naipe'?'Aguardando o dealer':G.ordem[G.vez]==me?'Sua vez':'Vez de '+esc(nm(G,G.vez))}</b></div>`;
    if(pick!=null||(G.fase=='naipe'&&G.ordem[G.dealer]==me))h+=`<p>Escolha o naipe:<br>${Object.keys(S).map(s=>bt('naipe',S[s]+' '+NOME[s],busy?'disabled':'',s)).join('')}${pick!=null?bt('cancela','Cancelar'):''}</p>`;
    h+=`<p>${m.map((c,i)=>bt('carta',face(c),`class="c${red(c)}"`,i)).join('')}</p>`;
    h+=(G.puxada!=null&&minha?bt('passar','Passar a vez'):bt('comprar',G.pend?'Comprar '+G.pend:'Comprar carta',minha?'':'disabled'))+(donoDe(G)==eu?bt('punir','Dar 5 cartas para…')+(punindo?'<p>'+G.ordem.map(i=>bt('dar5',i==eu?'Eu mesmo':esc(G.nomes[i]),busy?'disabled':'',i)).join('')+bt('punir','Cancelar')+'</p>':''):'')+placar}}
