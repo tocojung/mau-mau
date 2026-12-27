@@ -165,4 +165,5 @@ function draw(){
  $.innerHTML=h;agenda();
  if(!sala){if(v[0])document.getElementById('nome').value=v[0];if(v[1])document.getElementById('sala').value=v[1]}}
 $.onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){aviso='';A[b.dataset.a](b.dataset.v)}};
-(async()=>{try{firebase.initializeApp({"apiKey": "AIzaSyBYqBmMSLke8JS60S9vlcbY5KKmolCuRYQ", "authDomain": "mau-mau-3a319.firebaseapp.com", "projectId": "mau
+(async()=>{try{firebase.initializeApp({"apiKey": "AIzaSyBYqBmMSLke8JS60S9vlcbY5KKmolCuRYQ", "authDomain": "mau-mau-3a319.firebaseapp.com", "projectId": "mau-mau-3a319", "storageBucket": "mau-mau-3a319.firebasestorage.app", "messagingSenderId": "244369889402", "appId": "1:244369889402:web:2d0bb2d7e0abe61a1f03c3"});await firebase.auth().signInAnonymously();db=firebase.firestore();draw()}catch(e){$.textContent='Não foi possível conectar. Verifique a internet e abra o app de novo. ('+(e.code||e.message)+')'}})();
+</script></body></html>
