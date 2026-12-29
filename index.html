@@ -15,6 +15,13 @@ button{font-weight:600}button.p{background:var(--ac);border-color:var(--ac);colo
 .c{display:inline-block;width:52px;height:74px;padding:0;background:#fff;color:#17191c;border:2px solid #ccd;font-size:19px;vertical-align:top;line-height:1.3}
 div.c{line-height:1.3;border-radius:8px;padding-top:12px;height:62px}
 .r{color:#c4182b}
+.chegada{margin:8px 0}
+.c.nova,.c.desce{border-color:#ffc233;box-shadow:0 0 12px 3px #ffc233}
+.c.nova{animation:entra .5s ease-out both}
+.c.espera{visibility:hidden}
+.c.desce{animation:desce 1.2s ease-out both}
+@keyframes entra{from{opacity:0;transform:translateX(120px) scale(1.5)}to{opacity:1;transform:none}}
+@keyframes desce{0%{transform:translateY(-90px) scale(1.2)}50%{transform:none}75%{box-shadow:0 0 12px 3px #ffc233}100%{box-shadow:none}}
 .monte{display:inline-block;position:relative;margin:0 40px}
 .monte .rep{position:absolute;left:0;top:0;box-shadow:0 2px 8px #0008;animation:junta 2.4s ease-in-out both}
 @keyframes junta{0%,83%{transform:translate(30px,-6px) rotate(30deg)}100%{transform:none}}
@@ -81,6 +88,21 @@ function nova(ordem,nomes,pontos,dealer){const g={ordem,nomes,pontos,dealer,deck
  const c=g.deck.pop();g.pilha=[c];
  if(R(c)=='J'||R(c)=='X'){g.fase='naipe';g.log=nomes[ordem[dealer]]+' (dealer) escolhe o naipe.'}else g.log=efeito(g,c,'')||'Partida começou.';
  return g}
+/* cartas recebidas: entram uma a uma, em destaque, e depois descem para o lugar na mão */
+let vista=null,fila=[],pouso={ini:0,cartas:[]},tFila=null;
+function chegadas(){
+ if(!sala||!G||G.fase=='fim'||!G.mao[eu]){vista=null;fila=[];pouso={ini:0,cartas:[]};clearTimeout(tFila);return}
+ const agora=Date.now(),m=G.mao[eu];
+ if(vista){const resta=[...vista],novas=m.filter(c=>{const k=resta.indexOf(c);if(k<0)return true;resta.splice(k,1);return false});
+  if(novas.length){for(const c of novas){const u=fila[fila.length-1];fila.push({c,ini:u?Math.max(agora,u.ini+600):agora})}
+   clearTimeout(tFila);tFila=setTimeout(draw,fila[fila.length-1].ini+1500-agora)}}
+ vista=[...m];
+ if(fila.length&&agora>=fila[fila.length-1].ini+1500){pouso={ini:agora,cartas:fila.map(x=>x.c)};fila=[]}}
+function minhaMao(m){const agora=Date.now(),el=agora-pouso.ini,esp=fila.map(x=>x.c),des=el<1200?[...pouso.cartas]:[],marca={};
+ for(let i=m.length-1;i>=0;i--){let k=esp.indexOf(m[i]);if(k>=0){esp.splice(k,1);marca[i]=' espera';continue}
+  k=des.indexOf(m[i]);if(k>=0){des.splice(k,1);marca[i]=' desce" style="animation-delay:-'+el+'ms'}}
+ const topo=fila.length?`<div class="chegada"><b>Você recebeu</b><br>${fila.map(x=>`<div class="c nova${red(x.c)}" style="animation-delay:${x.ini-agora}ms">${face(x.c)}</div>`).join(' ')}</div>`:'';
+ return topo+`<p>${mao(m).map(([c,i])=>bt('carta',face(c),`class="c${red(c)}${marca[i]||''}"`,i)).join('')}</p>`}
 const VAL={A:15,3:10,7:10,10:10,J:10,Q:10,K:1,X:20};
 function conta(g,venc,comJ){const res={},boom=[];
  for(const id of g.ordem){if(id==venc)continue;const m=g.mao[id];
@@ -159,6 +181,7 @@ function telaFinal(){const f=G.fim,top=G.pilha[G.pilha.length-1];let resta=anim.
  return roda({...G,mao:maos})+`<div class="mesa"><h2>${esc(G.nomes[f.venc])} bateu!</h2>${monte()}${compras}</div>`}
 function draw(){
  if(!db)return;
+ chegadas();
  let h=aviso?`<p><b>${esc(aviso)}</b></p>`:'';
  if(!sala){h+=`<p>Combinem um código de sala e entrem todos com ele.</p><input id="nome" placeholder="Seu nome" value="${esc(nome)}"><input id="sala" placeholder="Código da sala"><br>${bt('entrar','Entrar na sala','class="p"')}`}
  else if(!G){const l=Object.values(gente);h+=`<p>Sala <b>${sala}</b></p><ul>${l.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p>${l.length<3?'Esperando pelo menos 3 jogadores.':'Quando todos estiverem aqui, comecem.'}</p>${bt('iniciar','Começar partida','class="p"'+(l.length<3||l.length>8||busy?' disabled':''))}<br>${bt('addbot','Adicionar bot',l.length<8?'':'disabled')}${bt('tirabot','Remover bot')}${bt('sair','Sair')}`}
@@ -171,7 +194,7 @@ function draw(){
   else{const top=G.pilha[G.pilha.length-1],m=G.mao[me],minha=G.ordem[G.vez]==me&&G.fase=='jogo'&&!busy;
    h+=roda(G)+`<div class="mesa">${monte()}<p>Naipe da vez: <b>${G.naipe?S[G.naipe]+' '+NOME[G.naipe]:'a escolher'}</b>${G.pend?`<br>Compra acumulada: <b>${G.pend}</b>`:''}<br><small>${esc(G.log)}</small></p><b>${G.fase=='naipe'?'Aguardando o dealer':G.ordem[G.vez]==me?'Sua vez':'Vez de '+esc(nm(G,G.vez))}</b></div>`;
    if(pick!=null||(G.fase=='naipe'&&G.ordem[G.dealer]==me))h+=`<p>Escolha o naipe:<br>${Object.keys(S).map(s=>bt('naipe',S[s]+' '+NOME[s],busy?'disabled':'',s)).join('')}${pick!=null?bt('cancela','Cancelar'):''}</p>`;
-   h+=`<p>${mao(m).map(([c,i])=>bt('carta',face(c),`class="c${red(c)}"`,i)).join('')}</p>`;
+   h+=minhaMao(m);
    h+=(G.puxada!=null&&minha?bt('passar','Passe'):bt('comprar',G.pend?'Comprar '+G.pend:'Comprar carta',minha?'':'disabled'))+(donoDe(G)==eu?bt('punir','Dar 5 cartas para…')+(punindo?'<p>'+G.ordem.map(i=>bt('dar5',i==eu?'Eu mesmo':esc(G.nomes[i]),busy?'disabled':'',i)).join('')+bt('punir','Cancelar')+'</p>':''):'')+placar}}
  const n=document.getElementById('nome'),s=document.getElementById('sala'),v=[n&&n.value,s&&s.value];
  $.innerHTML=h;agenda();
